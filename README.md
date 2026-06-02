@@ -1,6 +1,26 @@
-# hzpbc 数据库项目说明
+# MYSQL_HZ SQL 数据说明
 
-## 数据库表名对应关系
+本仓库用于保存本地 MySQL 模拟数据库 SQL，以及 MaxCompute（ODPS SQL）生产表结构参考文件。
+
+本地开发环境使用 MySQL 进行数据模拟；生产环境查询需要按 MaxCompute 语法编写，并使用 `odps_guangddtc.` 项目前缀。
+
+## 目录结构
+
+### `data/`
+
+MySQL 数据库脚本：
+
+| 文件 | 用途 |
+| :--- | :--- |
+| `hzpbcbackup.sql` | 数据库备份 SQL |
+| `mysql_create_tables.sql` | MySQL 建表语句 |
+| `mysql_seed_data.sql` | 本地模拟数据 |
+
+### `table/`
+
+MaxCompute 表结构参考文件。每个 Excel 文件对应一张生产表，可用于核对字段名、数据类型和业务含义。
+
+## 常用表
 
 | 表名 | 业务描述 |
 | :--- | :--- |
@@ -13,65 +33,28 @@
 | `dwd_js_202_dwckfs_guangd` | 单位存款发生额信息 |
 | `dwd_js_202_ftydwc_guangd` | 非同业单位存款信息 |
 
-## 项目目录结构
-- `data/`: 存放原始 SQL 导出文件 `hzpbc.sql`。
-- `sqlSelect01/`: 存放各类业务查询 SQL 脚本。
-- `agents.md`: SQL 专家助手角色定义。
+## MaxCompute SQL 注意事项
 
-## 码表离线网页版
+1. 生产环境表名应带项目前缀，例如：
 
-- 生成脚本：`scripts/generate_codebook_html.py`
-- 输出文件：`index.html`
-- 数据来源：`rules/金融基础数据统计校验规则（通用）.xlsx`
-
-### 使用方式
-
-1. 重新生成页面
-
-```bash
-python scripts/generate_codebook_html.py
+```sql
+odps_guangddtc.dwd_js_201_cldwdk_guangd
 ```
 
-2. 打开页面
+2. 查询必须包含分区字段过滤，通常为 `dt` 或 `ds`，避免全表扫描。例如：
 
-直接双击项目根目录下的 `index.html` 即可离线查询码表。
-
-### 适用场景
-
-- 按 `码表编号`、`码表名称`、`代码`、`名称/含义` 快速搜索
-- 左侧选择码表，右侧查看明细
-- 点击代码列可直接复制
-
-### 更新方式
-
-当 Excel 码表有更新时，只需要重新运行一次生成脚本，`index.html` 会同步刷新。
-
-## CHM 法规帮助中心网页版
-
-- 生成脚本：`scripts/generate_chm_help_center.py`
-- 数据来源：`rules/金融统计法律法规和制度汇编20250615.chm`
-- 输出文件：`laws_and_rules.html`
-- 资源目录：`laws_and_rules_assets/`
-
-### 使用方式
-
-1. 重新生成法规帮助中心
-
-```bash
-python scripts/generate_chm_help_center.py
+```sql
+WHERE dt >= 202507
 ```
 
-2. 打开页面
+3. MySQL 语法迁移到 MaxCompute 时，需要注意函数差异：
 
-直接打开项目根目录下的 `laws_and_rules.html`。
+| MySQL | MaxCompute |
+| :--- | :--- |
+| `DATE_FORMAT(d, '%Y-%m-%d')` | `TO_CHAR(d, 'yyyy-mm-dd')` |
+| `NOW()` | `GETDATE()` |
+| `IFNULL(x, y)` | `NVL(x, y)` 或 `COALESCE(x, y)` |
 
-### 页面能力
+4. MaxCompute 不支持 MySQL 风格的行级 `UPDATE`、`DELETE` 和事务操作。
 
-- 左侧目录树浏览法规和制度
-- 顶部关键字搜索页面标题和正文摘要
-- 右侧原文阅读区保留 CHM 解包后的页面内容
-- 右上角 `关于` 悬停查看来源说明
-
-### 更新方式
-
-当 CHM 文件更新后，重新运行一次生成脚本即可同步刷新页面和资源目录。
+5. 编写 SQL 前，建议先通过 `table/` 中的 Excel 文件核对生产表字段。
